@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Simulateur économique à cinq ans — EXOS 2030</title>
+<style>
+:root{--fond:#fff;--texte:#1b1f23;--gris:#59636e;--trait:#d5dae0;--bande:#f4f6f8;--accent:#1d5c8f;--alerte:#9b2c1f;--alerte-fond:#fbeceb}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--fond);color:var(--texte);font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:24px 0 8px}h3{font-size:14px;margin:16px 0 6px}
+p{margin:6px 0}.gris{color:var(--gris)}
+.avis{border-left:4px solid var(--accent);background:var(--bande);padding:8px 12px;margin:10px 0}
+.alerte{border-left:4px solid var(--alerte);background:var(--alerte-fond);color:var(--alerte);padding:8px 12px;margin:10px 0}
+.barre{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;align-items:center}
+button{font:inherit;padding:6px 12px;border:1px solid var(--accent);background:var(--fond);color:var(--accent);border-radius:4px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.defile{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--trait);padding:4px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:190px}
+thead th{background:var(--bande)}
+tr.fort td{font-weight:700}
+td.neg{color:var(--alerte)}
+input{font:inherit;padding:4px 6px;border:1px solid var(--trait);border-radius:4px;width:110px;text-align:right;background:var(--fond);color:var(--texte)}
+input.nom{width:220px;text-align:left}
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 16px}
+.params label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+code{background:var(--bande);padding:1px 4px}
+li{margin:3px 0}
+@media print{.barre{display:none}body{padding:0}}
+/* Palette partagée par les éditions écran et imprimées. */
+:root{--fond:#fffdf8;--texte:#24292d;--gris:#53616a;--trait:#c9d0d2;--bande:#eeeee9;--accent:#a22334;--accent-clair:#f2e7e4;--acier:#aebbc1;--ivoire:#f6f3eb;--graphite:#252b30}
+html{accent-color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.planches{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.planches figure{margin:0;break-inside:avoid}
+.planches img,.planches svg{display:block;width:100%;height:auto}
+.planches figcaption{padding:7px 0}
+@media print{.planches{grid-template-columns:repeat(3,1fr);gap:8pt}.planches figcaption{font-size:8pt;margin:0}}
+
+body{background:var(--ivoire);padding:0 16px 30px}
+.sim-entete{background:var(--graphite);border-top:4px solid var(--accent);margin:0 -16px 24px;padding:22px max(16px,calc((100vw - 1100px)/2));color:#fffdf8}
+.sim-entete a{color:#f4d5d9}.sim-entete h1{font-size:clamp(24px,4vw,36px);margin-top:6px}
+.avis{background:#fffdf8}.sim-zone{background:#fffdf8;padding:14px;border:1px solid var(--trait);margin:10px 0}
+.sim-zone h2:first-child{margin-top:0}.sim-zone .defile{margin-top:8px}
+.indicateurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.indicateurs div{padding:9px 12px;border-top:2px solid var(--acier);background:var(--bande)}
+.indicateurs strong{display:block;font-size:20px}
+#stockage,#mode-courant{min-height:1.4em}
+.mode-demo{color:var(--accent);font-weight:750}
+:root{--fond:#fffdf8}
+
+</style>
+</head>
+<body>
+
+<header class="sim-entete"><a href="index.html">← Observatoire EXOS 2030</a><h1>Simulateur économique à cinq ans</h1>
+<p>Démonstration économique · hypothèses fictives · EUR hors TVA</p></header>
+<main><p style="padding:12px;border:1px solid #ccc">Démonstrateur public : tous les exemples sont fictifs et modifiables. Ce simulateur ne constitue ni une évaluation d’entreprise ni un conseil financier.</p>
+<div class="barre" aria-label="Fichier de simulation">
+<button id="vierge" type="button">Mode vierge</button><button id="demo" type="button">Démonstration fictive</button>
+<button id="enregistrer" type="button">Enregistrer localement</button><button id="export-json" type="button">Exporter JSON</button>
+<button id="export" type="button">Exporter CSV</button>
+<label>Importer JSON <input type="file" id="importer" accept=".json,application/json" style="width:185px"></label>
+<button id="raz-tout" type="button">Tout réinitialiser</button>
+</div>
+<p id="mode-courant" role="status"></p><p id="stockage" class="gris" role="status"></p>
+<div class="barre" id="modules" role="group" aria-label="Module"></div>
+<p id="aide-module" class="gris"></p>
+<div class="barre" id="scenarios" role="group" aria-label="Scénario"></div>
+
+<div class="barre">
+  <label id="renommer">Nom du scénario <input class="nom" id="nom" type="text" maxlength="60"></label>
+  <button type="button" id="raz-scenario">Réinitialiser ce scénario</button>
+</div>
+<div id="saisie-alerte" role="status"></div>
+<section id="vue-conso" class="sim-zone" hidden>
+<h2>Vue consolidée</h2>
+<p>Les deux activités sont modélisées dans la même entité. Saisissez les ventes externes et les investissements une seule fois.
+Les financements communs et le taux d’impôt se règlent dans Acquisition.</p>
+<div id="indicateurs" class="indicateurs"></div>
+<h3>Retrait des charges fixes communes</h3>
+<p>Indiquez uniquement la part effectivement saisie dans les deux volets. Par exemple, un loyer de 2 000 € saisi deux fois se corrige en indiquant 2 000 €.</p>
+<div class="defile"><table id="doublons"></table></div>
+<div id="alertes-conso" role="status"></div>
+<div class="defile"><table id="resultat-conso"></table></div>
+</section>
+<section id="vue-module" class="sim-zone" hidden>
+<h2>Hypothèses annuelles</h2>
+<div class="defile"><table id="saisie"></table></div>
+<h2>Paramètres du scénario</h2>
+<div class="params" id="params"></div>
+
+<h2>Résultats</h2>
+<div id="alertes" role="status"></div>
+<h3>Compte de résultat simplifié</h3>
+<div class="defile"><table id="resultat"></table></div>
+<h3>Trésorerie</h3>
+<div class="defile"><table id="tresorerie"></table></div>
+<h3>Bilan simplifié (contrôle de cohérence)</h3>
+<div class="defile"><table id="bilan"></table></div>
+<h3>Les trois scénarios de ce module</h3>
+<div class="defile"><table id="comparaison"></table></div>
+
+</section>
+<details class="sim-zone"><summary>Formules, conventions et limites</summary><h2>Formules des volets</h2>
+<ul id="formules"></ul>
+<h2>Conventions et limites</h2>
+<ul id="limites"></ul>
+<p>Mode consolidé : amortissements et BFR par activité, dette et financement saisis dans Acquisition, impôt simplifié calculé au niveau de l’entité. Aucun découvert automatique. Le JSON permet de déplacer la simulation entre navigateurs.</p></details></main>
+
+<script id="moteur">
+const MODELE = {"nom": "Simulateur économique EXOS 2030 (R05)", "version": "1.0", "date": "2026-12-14", "horizon_annees": 5, "devise": "EUR hors TVA", "statut_des_valeurs": "Fictives et illustratives (reconversion) ; nulles, à saisir (acquisition). Aucune ne provient d'une source ni d'une entreprise réelle.", "champsAnnuels": [{"cle": "ventes", "nom": "Ventes", "unite": "unités", "min": 0, "max": 1000000000.0}, {"cle": "prix", "nom": "Prix de vente moyen", "unite": "EUR/unité", "min": 0, "max": 1000000000000.0}, {"cle": "coutVariable", "nom": "Coût variable", "unite": "EUR/unité", "min": 0, "max": 1000000000000.0}, {"cle": "chargesFixes", "nom": "Charges fixes", "unite": "EUR/an", "min": 0, "max": 1000000000000.0}, {"cle": "capex", "nom": "Investissements (CAPEX)", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "nouvelEmprunt", "nom": "Nouvel emprunt", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "apport", "nom": "Apport en fonds propres", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "aides", "nom": "Aides (non acquises)", "unite": "EUR", "min": 0, "max": 1000000000000.0}], "parametres": [{"cle": "apportInitial", "nom": "Apport à l'ouverture", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "empruntInitial", "nom": "Emprunt à l'ouverture", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "prixAcquisition", "nom": "Prix et frais d'acquisition", "unite": "EUR", "min": 0, "max": 1000000000000.0}, {"cle": "bfrInitial", "nom": "BFR à l'ouverture", "unite": "EUR", "min": -1000000000000.0, "max": 1000000000000.0}, {"cle": "bfrPct", "nom": "BFR", "unite": "% du CA", "min": -100, "max": 100}, {"cle": "tauxInteret", "nom": "Taux d'intérêt annuel", "unite": "%", "min": 0, "max": 100}, {"cle": "dureeRemb", "nom": "Durée de remboursement", "unite": "années", "min": 1, "max": 40, "entier": true}, {"cle": "tauxImpot", "nom": "Taux d'impôt simplifié", "unite": "%", "min": 0, "max": 100}, {"cle": "dureeAmort", "nom": "Durée d'amortissement", "unite": "années", "min": 1, "max": 40, "entier": true}], "modules": [{"id": "reconversion", "nom": "Reconversion", "aide": "Saisir les ventes externes, charges, CAPEX et BFR supplémentaires. Les financements de ce volet restent propres à sa lecture autonome.", "scenarios": [{"nom": "Prudent (fictif)", "ventes": [10, 20, 35, 50, 60], "prix": [2000, 2000, 2000, 2000, 2000], "coutVariable": [1400, 1400, 1400, 1400, 1400], "chargesFixes": [60000, 60000, 60000, 60000, 60000], "capex": [40000, 5000, 5000, 5000, 5000], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 150000, "empruntInitial": 50000, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 20, "tauxInteret": 5, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}, {"nom": "Central (fictif)", "ventes": [20, 45, 80, 110, 140], "prix": [2000, 2000, 2000, 2000, 2000], "coutVariable": [1300, 1300, 1300, 1300, 1300], "chargesFixes": [60000, 60000, 60000, 60000, 60000], "capex": [40000, 10000, 10000, 10000, 10000], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 150000, "empruntInitial": 50000, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 20, "tauxInteret": 5, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}, {"nom": "Ambitieux (fictif)", "ventes": [30, 80, 150, 220, 300], "prix": [2000, 2000, 2000, 2000, 2000], "coutVariable": [1200, 1200, 1200, 1200, 1200], "chargesFixes": [70000, 80000, 100000, 110000, 120000], "capex": [60000, 30000, 20000, 20000, 20000], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 150000, "empruntInitial": 50000, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 20, "tauxInteret": 5, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}]}, {"id": "acquisition", "nom": "Acquisition", "aide": "Saisir l’activité existante, le prix de reprise et le financement de l’ensemble. Pour la consolidation, le prix de reprise doit exclure le BFR saisi séparément.", "scenarios": [{"nom": "Prudent (à saisir)", "ventes": [0, 0, 0, 0, 0], "prix": [0, 0, 0, 0, 0], "coutVariable": [0, 0, 0, 0, 0], "chargesFixes": [0, 0, 0, 0, 0], "capex": [0, 0, 0, 0, 0], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 0, "empruntInitial": 0, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 0, "tauxInteret": 0, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}, {"nom": "Central (à saisir)", "ventes": [0, 0, 0, 0, 0], "prix": [0, 0, 0, 0, 0], "coutVariable": [0, 0, 0, 0, 0], "chargesFixes": [0, 0, 0, 0, 0], "capex": [0, 0, 0, 0, 0], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 0, "empruntInitial": 0, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 0, "tauxInteret": 0, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}, {"nom": "Ambitieux (à saisir)", "ventes": [0, 0, 0, 0, 0], "prix": [0, 0, 0, 0, 0], "coutVariable": [0, 0, 0, 0, 0], "chargesFixes": [0, 0, 0, 0, 0], "capex": [0, 0, 0, 0, 0], "nouvelEmprunt": [0, 0, 0, 0, 0], "apport": [0, 0, 0, 0, 0], "aides": [0, 0, 0, 0, 0], "apportInitial": 0, "empruntInitial": 0, "prixAcquisition": 0, "bfrInitial": 0, "bfrPct": 0, "tauxInteret": 0, "dureeRemb": 5, "tauxImpot": 25, "dureeAmort": 5}]}], "sorties": [{"id": "resultat", "titre": "resultat", "lignes": [["ca", "Chiffre d'affaires"], ["coutsVariables", "Coûts variables"], ["marge", "Marge sur coûts variables", true], ["charges", "Charges fixes"], ["aides", "Aides"], ["ebitda", "Résultat avant amortissements, intérêts et impôt", true], ["amortissement", "Amortissements"], ["ebit", "Résultat d'exploitation"], ["interets", "Intérêts"], ["avantImpot", "Résultat avant impôt"], ["impot", "Impôt"], ["resultatNet", "Résultat net", true], ["pertesReportables", "Pertes reportables restantes"]]}, {"id": "tresorerie", "titre": "tresorerie", "lignes": [["resultatNet", "Résultat net"], ["amortissement", "+ Amortissements"], ["variationBfr", "Variation du BFR (à déduire)"], ["fluxExploitation", "Flux d'exploitation", true], ["fluxInvestissement", "Flux d'investissement"], ["tirage", "Nouvel emprunt"], ["remboursement", "Remboursement (à déduire)"], ["apport", "Apport"], ["fluxFinancement", "Flux de financement", true], ["variationTreso", "Variation de trésorerie"], ["treso", "Trésorerie de fin", true]]}, {"id": "bilan", "titre": "bilan", "lignes": [["treso", "Trésorerie"], ["bfr", "BFR"], ["immoNettes", "Immobilisations nettes"], ["actifAcquis", "Acquisition (non amortie)"], ["dette", "Dette"], ["apportsCumules", "Apports cumulés"], ["resultatsCumules", "Résultats cumulés"], ["ecartBilan", "Écart actif − passif (doit être 0)", true]]}], "formules": ["Chiffre d'affaires = ventes × prix ; coûts variables = ventes × coût variable unitaire ; marge = différence.", "Résultat avant amortissements = marge − charges fixes + aides.", "Amortissement = chaque CAPEX ÷ durée d'amortissement, dès l'année de l'investissement, pendant cette durée.", "Intérêts = taux × (dette en début d'année + emprunt de l'année).", "Remboursement = chaque emprunt ÷ durée, en parts égales, dès la fin de l'année du tirage (année 1 pour l'emprunt d'ouverture).", "Impôt = taux × (résultat avant impôt positif − pertes antérieures imputées). Pas d'impôt négatif.", "BFR = chiffre d'affaires × pourcentage. Une hausse du BFR consomme de la trésorerie.", "Trésorerie de fin = trésorerie de début + résultat net + amortissements − variation du BFR − CAPEX + emprunt − remboursement + apport.", "Trésorerie d'ouverture = apport + emprunt d'ouverture − prix d'acquisition − BFR d'ouverture.", "Contrôle : trésorerie + BFR + immobilisations nettes + acquisition = dette + apports cumulés + résultats cumulés."], "limites": ["Impôt simplifié : un taux unique, payé dans l'année, pertes reportables sans plafond. Le taux de 25 % est une hypothèse à vérifier avec un fiscaliste, pas un calcul du droit belge.", "TVA, cotisations, dividendes, subventions à l'investissement, valeur résiduelle et valorisation : non modélisés.", "Une aide saisie est traitée comme un produit imposable de l'année, sans condition ni délai. Aucune aide n'est acquise.", "Trésorerie négative : signalée, sans intérêt de découvert ni financement automatique.", "Pas annuel : les creux de trésorerie en cours d'année ne sont pas visibles.", "Le prix d'acquisition n'est ni amorti ni réévalué ; les actifs, la dette et la trésorerie repris ne sont pas détaillés.", "Les trois scénarios sont des variantes de saisie, sans probabilité."]};
+
+const Moteur = (function () {
+  const ANNEES = 5;
+  function nombre(v, regle) {
+    let x = typeof v === 'string' ? Number(v.replace(/\s/g, '').replace(',', '.')) : Number(v);
+    if (!Number.isFinite(x)) x = 0;
+    if (regle.entier) x = Math.round(x);
+    if (x < regle.min) x = regle.min;
+    if (x > regle.max) x = regle.max;
+    return x;
+  }
+  function normaliser(s) {
+    const p = {};
+    for (const c of MODELE.champsAnnuels) p[c.cle] = Array.from({ length: ANNEES }, (_, i) => nombre((s[c.cle] || [])[i], c));
+    for (const c of MODELE.parametres) p[c.cle] = nombre(s[c.cle], c);
+    return p;
+  }
+  function calculer(scenario) {
+    const p = normaliser(scenario);
+    const taux = p.tauxInteret / 100, is = p.tauxImpot / 100, pctBfr = p.bfrPct / 100;
+    const ouv = {
+      annee: 0,
+      treso: p.apportInitial + p.empruntInitial - p.prixAcquisition - p.bfrInitial,
+      bfr: p.bfrInitial, immoNettes: 0, actifAcquis: p.prixAcquisition,
+      dette: p.empruntInitial, apportsCumules: p.apportInitial, resultatsCumules: 0
+    };
+    ouv.ecartBilan = (ouv.treso + ouv.bfr + ouv.immoNettes + ouv.actifAcquis) - (ouv.dette + ouv.apportsCumules + ouv.resultatsCumules);
+    const lignes = [];
+    let prec = ouv, pertes = 0;
+    for (let i = 0; i < ANNEES; i++) {
+      const l = { annee: i + 1 };
+      l.ca = p.ventes[i] * p.prix[i];
+      l.coutsVariables = p.ventes[i] * p.coutVariable[i];
+      l.marge = l.ca - l.coutsVariables;
+      l.charges = p.chargesFixes[i];
+      l.aides = p.aides[i];
+      l.ebitda = l.marge - l.charges + l.aides;
+      l.amortissement = 0;
+      for (let k = 0; k <= i; k++) if (i - k < p.dureeAmort) l.amortissement += p.capex[k] / p.dureeAmort;
+      l.ebit = l.ebitda - l.amortissement;
+      l.tirage = p.nouvelEmprunt[i];
+      l.interets = taux * (prec.dette + l.tirage);
+      l.remboursement = (i < p.dureeRemb) ? p.empruntInitial / p.dureeRemb : 0;
+      for (let k = 0; k <= i; k++) if (i - k < p.dureeRemb) l.remboursement += p.nouvelEmprunt[k] / p.dureeRemb;
+      l.avantImpot = l.ebit - l.interets;
+      const impute = Math.min(pertes, Math.max(0, l.avantImpot));
+      const base = Math.max(0, l.avantImpot) - impute;
+      pertes = pertes - impute + Math.max(0, -l.avantImpot);
+      l.impot = base * is;
+      l.pertesReportables = pertes;
+      l.resultatNet = l.avantImpot - l.impot;
+      l.bfr = l.ca * pctBfr;
+      l.variationBfr = l.bfr - prec.bfr;
+      l.fluxExploitation = l.resultatNet + l.amortissement - l.variationBfr;
+      l.capex = p.capex[i];
+      l.fluxInvestissement = 0 - l.capex;
+      l.apport = p.apport[i];
+      l.fluxFinancement = l.tirage - l.remboursement + l.apport;
+      l.variationTreso = l.fluxExploitation + l.fluxInvestissement + l.fluxFinancement;
+      l.treso = prec.treso + l.variationTreso;
+      l.dette = prec.dette + l.tirage - l.remboursement;
+      if (Math.abs(l.dette) < 1e-6) l.dette = 0;
+      l.immoNettes = prec.immoNettes + l.capex - l.amortissement;
+      l.actifAcquis = p.prixAcquisition;
+      l.apportsCumules = prec.apportsCumules + l.apport;
+      l.resultatsCumules = prec.resultatsCumules + l.resultatNet;
+      l.totalActif = l.treso + l.bfr + l.immoNettes + l.actifAcquis;
+      l.totalPassif = l.dette + l.apportsCumules + l.resultatsCumules;
+      l.ecartBilan = l.totalActif - l.totalPassif;
+      lignes.push(l);
+      prec = l;
+    }
+    const tresos = [ouv.treso].concat(lignes.map(l => l.treso));
+    const mini = Math.min(...tresos);
+    return {
+      parametres: p, ouverture: ouv, lignes,
+      tresoMin: mini, anneeTresoMin: tresos.indexOf(mini),
+      besoinNonCouvert: Math.max(0, -mini),
+      coherent: [ouv].concat(lignes).every(l => Math.abs(l.ecartBilan) <= 1e-6 * Math.max(1, Math.abs(l.treso), Math.abs(l.dette), Math.abs(l.resultatsCumules)))
+    };
+  }
+  function alertes(r) {
+    const a = [], L = r.lignes;
+    const an = f => L.filter(f).map(l => l.annee).join(', ');
+    if (r.tresoMin < -0.005) a.push('Trésorerie négative (point le plus bas : année ' + r.anneeTresoMin + '). Ce besoin n\'est pas financé par le modèle et aucun intérêt de découvert n\'est calculé.');
+    const z = an(l => l.ca === 0);
+    if (z) a.push('Aucun chiffre d\'affaires en année(s) ' + z + '.');
+    const m = an(l => l.marge < 0);
+    if (m) a.push('Marge sur coûts variables négative en année(s) ' + m + ' : chaque vente supplémentaire aggrave la perte.');
+    if (L.some(l => l.aides > 0)) a.push('Des aides sont saisies. Aucune aide n\'est acquise : refaire le calcul avec 0.');
+    if (!r.coherent) a.push('ERREUR : le bilan ne s\'équilibre pas. Ne pas utiliser ces résultats.');
+    return a;
+  }
+  function cellule(v) {
+    if (typeof v === 'number') return String(Math.round(v * 100) / 100 + 0).replace('.', ',');
+    let s = String(v);
+    if (/^(?:\s*[=+\-@]|[\t\r\n])/.test(s)) s = "'" + s;
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csv(etat) {
+    const out = [['module', 'scenario', 'bloc', 'poste', 'unite', 'ouverture', 'annee_1', 'annee_2', 'annee_3', 'annee_4', 'annee_5']];
+    for (const m of MODELE.modules) for (const s of etat[m.id]) {
+      const r = calculer(s), p = r.parametres, id = [m.nom, s.nom];
+      for (const c of MODELE.champsAnnuels) out.push([...id, 'hypothese', c.nom, c.unite, '', ...p[c.cle]]);
+      for (const c of MODELE.parametres) out.push([...id, 'parametre', c.nom, c.unite, p[c.cle], '', '', '', '', '']);
+      for (const g of MODELE.sorties) for (const [cle, nom] of g.lignes) {
+        out.push([...id, g.titre, nom, 'EUR', cle in r.ouverture ? r.ouverture[cle] : '', ...r.lignes.map(l => l[cle])]);
+      }
+    }
+    return '﻿' + out.map(l => l.map(cellule).join(';')).join('\r\n') + '\r\n';
+  }
+  return { ANNEES, nombre, normaliser, calculer, alertes, csv };
+})();
+</script>
+
+<script id="consolidation">
+const V2 = (() => {
+  const champs = MODELE.champsAnnuels, params = MODELE.parametres;
+  const zero = () => Array(5).fill(0);
+  const niveaux = ['Prudent', 'Central', 'Ambitieux'];
+  const commun = { min: 0, max: 1e12 };
+  const id = 'EXOS-2030-V2';
+  const regles = [...champs, ...params];
+  const financement = ['apportInitial', 'empruntInitial', 'prixAcquisition', 'apport', 'nouvelEmprunt'];
+  function creer(mode) {
+    const e = { format: id, version: 1, mode, doublons: niveaux.map(zero) };
+    for (const m of MODELE.modules) {
+      e[m.id] = niveaux.map((nom, i) => {
+        if (mode === 'demo' && m.id === 'reconversion')
+          return { ...Moteur.normaliser(m.scenarios[i]), nom };
+        const s = { nom };
+        for (const c of champs) s[c.cle] = zero();
+        for (const c of params) s[c.cle] = c.cle === 'tauxImpot' ? 25 : c.min > 0 ? 5 : 0;
+        if (mode === 'demo') Object.assign(s, {
+          ventes: [1,1,1,1,1], prix: [190000,200000,210000,218000,225000].map(v => v + (i-1)*18000),
+          coutVariable: [84000,88000,91000,94000,96000], chargesFixes: [80000,82000,84000,86000,88000],
+          bfrInitial: 18000, bfrPct: 10, prixAcquisition: 120000, apportInitial: 85000,
+          empruntInitial: 85000, tauxInteret: 5, dureeRemb: 7
+        });
+        return s;
+      });
+    }
+    if (mode === 'demo') {
+      for (const s of e.reconversion) for (const k of financement) s[k] = Array.isArray(s[k]) ? zero() : 0;
+      e.doublons = niveaux.map(() => [2000,2000,2000,2000,2000]);
+    }
+    return e;
+  }
+  function canonique(e) {
+    const s = { format: id, version: 1, mode: e.mode, doublons: e.doublons.map(a => a.map(v => Moteur.nombre(v, commun))) };
+    for (const m of MODELE.modules)
+      s[m.id] = e[m.id].map(x => ({ ...Moteur.normaliser(x), nom: x.nom.replace(/[\r\n]+/g, ' ') }));
+    return s;
+  }
+  function lire(brut) {
+    if (brut.length > 200000) throw Error('Fichier trop volumineux.');
+    const e = JSON.parse(brut);
+    const liste = (a, n) => Array.isArray(a) && a.length === n;
+    const nombre = (x, c) => typeof x === 'number' && Number.isFinite(x) && x === Moteur.nombre(x, c);
+    if (!e || e.format !== id || e.version !== 1 || !['vierge','demo'].includes(e.mode) ||
+        !liste(e.doublons, 3) || !e.doublons.every(a => liste(a, 5) && a.every(x => nombre(x, commun))))
+      throw Error('Format de simulation EXOS 2030 V2 invalide.');
+    for (const m of MODELE.modules) {
+      if (!liste(e[m.id], 3) || !e[m.id].every(x => x && typeof x.nom === 'string' && x.nom.length <= 60 &&
+          regles.every(c => champs.includes(c)
+            ? liste(x[c.cle], 5) && x[c.cle].every(v => nombre(v, c)) : nombre(x[c.cle], c))))
+        throw Error('Hypothèses hors format ou hors limites.');
+    }
+    return canonique(e);
+  }
+  function consolider(e, i) {
+    const a = Moteur.calculer(e.acquisition[i]);
+    const details = e.reconversion[i];
+    const r = Moteur.calculer({ ...details, apportInitial: 0, empruntInitial: 0, prixAcquisition: 0, apport: zero(), nouvelEmprunt: zero() });
+    const hors = financement.some(k => Array.isArray(details[k]) ? details[k].some(v => Number(v)) : Number(details[k]));
+    const ouverture = { ...a.ouverture, bfr: a.ouverture.bfr + r.ouverture.bfr, treso: a.ouverture.treso + r.ouverture.treso };
+    const ecart = l => l.treso + l.bfr + l.immoNettes + l.actifAcquis - l.dette - l.apportsCumules - l.resultatsCumules;
+    ouverture.ecartBilan = ecart(ouverture);
+    let prec = ouverture, pertes = 0;
+    const invalides = [];
+    const lignes = a.lignes.map((x, k) => {
+      const y = r.lignes[k], l = { ...x };
+      for (const cle of ['ca','coutsVariables','marge','aides','amortissement','bfr','capex','immoNettes']) l[cle] += y[cle];
+      const demande = Moteur.nombre(e.doublons[i][k], commun);
+      l.doublon = Math.min(demande, x.charges, y.charges);
+      if (demande > l.doublon) invalides.push(k+1);
+      l.charges = x.charges + y.charges - l.doublon;
+      l.ebitda = l.marge - l.charges + l.aides;
+      l.ebit = l.ebitda - l.amortissement;
+      l.avantImpot = l.ebit - l.interets;
+      const impute = Math.min(pertes, Math.max(0, l.avantImpot));
+      pertes += Math.max(0, -l.avantImpot) - impute;
+      l.pertesReportables = pertes;
+      l.impot = (Math.max(0, l.avantImpot) - impute) * a.parametres.tauxImpot / 100;
+      l.resultatNet = l.avantImpot - l.impot;
+      l.variationBfr = l.bfr - prec.bfr;
+      l.fluxExploitation = l.resultatNet + l.amortissement - l.variationBfr;
+      l.fluxInvestissement = -l.capex;
+      l.variationTreso = l.fluxExploitation + l.fluxInvestissement + l.fluxFinancement;
+      l.treso = prec.treso + l.variationTreso;
+      l.resultatsCumules = prec.resultatsCumules + l.resultatNet;
+      l.ecartBilan = ecart(l);
+      prec = l;
+      return l;
+    });
+    const serie = [ouverture, ...lignes];
+    const tresoMin = Math.min(...serie.map(l => l.treso));
+    return { ouverture, lignes, tresoMin, anneeTresoMin: serie.findIndex(l => l.treso === tresoMin),
+      besoinNonCouvert: Math.max(0, -tresoMin), hors, invalides,
+      coherent: serie.every(l => Math.abs(l.ecartBilan) <= 1e-6 * Math.max(1, Math.abs(l.treso), l.dette, Math.abs(l.resultatsCumules))) };
+  }
+  const postes = [
+    ['ca', "Chiffre d’affaires externe"], ['marge','Marge sur coûts variables'], ['doublon','Charges communes éliminées'],
+    ['charges','Charges fixes nettes'], ['ebitda','Résultat avant amortissements, intérêts et impôt'],
+    ['amortissement','Amortissements'], ['interets','Intérêts'], ['impot','Impôt simplifié'], ['resultatNet','Résultat net'],
+    ['bfr','Besoin en fonds de roulement'], ['variationBfr','Variation du BFR'], ['fluxExploitation','Flux d’exploitation'],
+    ['fluxInvestissement','Flux d’investissement'], ['fluxFinancement','Flux de financement'], ['treso','Trésorerie'],
+    ['dette','Dette'], ['ecartBilan','Écart actif − passif']
+  ];
+  function csv(e) {
+    const lignes = Moteur.csv(e).trimEnd().split('\r\n');
+    lignes[0] += ';mode';
+    const mode = e.mode === 'demo' ? 'DEMONSTRATION FICTIVE' : 'SAISIE UTILISATEUR';
+    const num = v => v === undefined ? '' : String(Math.round(v*100)/100).replace('.', ',');
+    const supplement = niveaux.flatMap((nom, i) => {
+      const r = consolider(e, i);
+      return postes.map(([k, label]) => ['Vue consolidée',nom,'Résultat consolidé',label,'EUR',num(r.ouverture[k]),...r.lignes.map(l=>num(l[k])),mode].join(';'));
+    });
+    return lignes.map((l,i) => i ? l + ';' + mode : l).concat(supplement).join('\r\n') + '\r\n';
+  }
+  return { creer, lire, canonique, consolider, postes, niveaux, commun, csv };
+})();
+</script>
+<script id="interface">
+(function () {
+  const $ = id => document.getElementById(id);
+  let etat = V2.creer('vierge'), mod = 'consolide', sc = 1;
+  const courant = () => etat[mod][sc];
+  const fmt = v => (Math.abs(v) < 0.5 ? 0 : v).toLocaleString('fr-BE', { maximumFractionDigits: 0 });
+  function el(nom, texte, attrs) {
+    const e = document.createElement(nom);
+    if (texte !== undefined) e.textContent = texte;
+    for (const k in attrs || {}) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function champ(c, valeur, etiquette, ecrire) {
+    const i = el('input', undefined, { type: 'text', inputmode: 'decimal', 'aria-label': etiquette });
+    i.value = String(valeur).replace('.', ',');
+    i.addEventListener('input', () => {
+      const brut = i.value.replace(/\s/g, '').replace(',', '.');
+      const x = Number(brut), retenu = Moteur.nombre(brut, c);
+      const ko = brut !== '' && (!Number.isFinite(x) || x !== retenu);
+      i.style.borderColor = ko ? 'var(--alerte)' : '';
+      i.setAttribute('aria-invalid', ko);
+      $('saisie-alerte').className = ko ? 'alerte' : '';
+      $('saisie-alerte').textContent = ko ? etiquette + ' : saisie hors limites ou illisible, valeur utilisée = ' + retenu + '.' : '';
+      ecrire(ko ? retenu : brut);
+      rendreResultats();
+    });
+    i.addEventListener('change', () => { i.value = String(Moteur.nombre(i.value, c)).replace('.', ','); i.style.borderColor = ''; });
+    return i;
+  }
+  function entete(t, colonnes) {
+    t.textContent = '';
+    const tr = el('tr');
+    for (const c of colonnes) tr.appendChild(el('th', c, { scope: 'col' }));
+    const h = el('thead'); h.appendChild(tr); t.appendChild(h);
+    const b = el('tbody'); t.appendChild(b); return b;
+  }
+  const ANS = ['Année 1', 'Année 2', 'Année 3', 'Année 4', 'Année 5'];
+  function boutons(zone, liste, actif, choisir) {
+    zone.textContent = '';
+    liste.forEach((nom, k) => {
+      const b = el('button', nom, { type: 'button', 'aria-pressed': k === actif });
+      b.addEventListener('click', () => choisir(k));
+      zone.appendChild(b);
+    });
+  }
+  const modules = [{id:'consolide',nom:'Vue consolidée', aide:'Chaque scénario associe les deux volets de même rang.'}, ...MODELE.modules];
+  function navigation() {
+    const k = modules.findIndex(m => m.id === mod);
+    boutons($('modules'), modules.map(m => m.nom), k, i => { mod = modules[i].id; rendre(); });
+    boutons($('scenarios'), mod === 'consolide' ? V2.niveaux : etat[mod].map(s => s.nom), sc, i => { sc = i; rendre(); });
+    $('aide-module').textContent = modules[k].aide;
+  }
+  function rendre() {
+    navigation();
+    marquerMode();
+    const groupe = mod === 'consolide';
+    $('vue-conso').hidden = !groupe;
+    $('vue-module').hidden = groupe;
+    $('renommer').hidden = groupe;
+    $('saisie-alerte').textContent = ''; $('saisie-alerte').className = '';
+    if (groupe) { editionDoublons(); consolide(); return; }
+    $('nom').value = courant().nom;
+    $('saisie-alerte').textContent = ''; $('saisie-alerte').className = '';
+    const b = entete($('saisie'), ['Poste', ...ANS]);
+    for (const c of MODELE.champsAnnuels) {
+      const tr = el('tr'); tr.appendChild(el('td', c.nom + ' (' + c.unite + ')'));
+      for (let i = 0; i < 5; i++) {
+        const td = el('td');
+        td.appendChild(champ(c, courant()[c.cle][i], c.nom + ', année ' + (i + 1), v => { courant()[c.cle][i] = v; }));
+        tr.appendChild(td);
+      }
+      b.appendChild(tr);
+    }
+    const z = $('params'); z.textContent = '';
+    for (const c of MODELE.parametres) {
+      const l = el('label'); l.appendChild(el('span', c.nom + ' (' + c.unite + ')'));
+      l.appendChild(champ(c, courant()[c.cle], c.nom, v => { courant()[c.cle] = v; }));
+      z.appendChild(l);
+    }
+    rendreResultats();
+  }
+  function rendreResultats() {
+    if (mod === 'consolide') { consolide(); return; }
+    const r = Moteur.calculer(courant());
+    const a = $('alertes'); a.textContent = '';
+    for (const m of Moteur.alertes(r)) a.appendChild(el('div', m, { class: 'alerte' }));
+    for (const g of MODELE.sorties) {
+      const b = entete($(g.id), ['Poste (EUR)', 'Ouverture', ...ANS]);
+      for (const [cle, nom, fort] of g.lignes) {
+        const tr = el('tr', undefined, fort ? { class: 'fort' } : {});
+        tr.appendChild(el('td', nom));
+        for (const l of [r.ouverture, ...r.lignes]) {
+          const v = l[cle];
+          tr.appendChild(el('td', v === undefined ? '' : fmt(v), v < -0.5 ? { class: 'neg' } : {}));
+        }
+        b.appendChild(tr);
+      }
+    }
+    const b = entete($('comparaison'), ['Scénario', 'CA cumulé 5 ans', 'Résultat net cumulé', 'Trésorerie fin année 5', 'Trésorerie la plus basse', 'Dette fin année 5']);
+    for (const s of etat[mod]) {
+      const x = Moteur.calculer(s), L = x.lignes;
+      const tr = el('tr'); tr.appendChild(el('td', s.nom));
+      for (const v of [L.reduce((t, l) => t + l.ca, 0), L[4].resultatsCumules, L[4].treso, x.tresoMin, L[4].dette])
+        tr.appendChild(el('td', fmt(v), v < -0.5 ? { class: 'neg' } : {}));
+      b.appendChild(tr);
+    }
+  }
+  $('nom').addEventListener('input', e => { courant().nom = e.target.value; navigation(); rendreResultats(); });
+  function consolide() {
+    const r = V2.consolider(etat, sc);
+    const zone = $('indicateurs');
+    zone.replaceChildren();
+    for (const [label, v] of [['Trésorerie à l’ouverture',r.ouverture.treso],['Besoin non couvert',r.besoinNonCouvert],
+        ['Trésorerie fin année 5',r.lignes[4].treso]]) {
+      const bloc = el('div', label);
+      bloc.appendChild(el('strong', fmt(v) + ' €'));
+      zone.appendChild(bloc);
+    }
+    const a = $('alertes-conso');
+    a.replaceChildren();
+    for (const m of Moteur.alertes(r)) a.appendChild(el('div', m, { class: 'alerte' }));
+    if (r.hors) a.appendChild(el('div', 'Financements ou prix saisis en Reconversion : repris uniquement depuis Acquisition dans la vue consolidée.', {class:'alerte'}));
+    if (r.invalides.length) a.appendChild(el('div', 'Doublons plafonnés à la plus petite charge fixe des deux volets en année(s) ' + r.invalides.join(', ') + '.', {class:'alerte'}));
+    const b = entete($('resultat-conso'), ['Poste (EUR)', 'Ouverture', ...ANS]);
+    for (const [k, label] of V2.postes) {
+      const tr = el('tr', undefined, ['treso','resultatNet'].includes(k) ? {class:'fort'} : {});
+      tr.appendChild(el('th', label, {scope:'row'}));
+      for (const l of [r.ouverture, ...r.lignes]) tr.appendChild(el('td', l[k] === undefined ? '' : fmt(l[k]), l[k] < -.5 ? {class:'neg'} : {}));
+      b.appendChild(tr);
+    }
+  }
+  function editionDoublons() {
+    const b = entete($('doublons'), ['Poste (EUR)', ...ANS]);
+    const tr = el('tr');
+    tr.appendChild(el('th', 'Charge saisie dans les deux volets', {scope:'row'}));
+    etat.doublons[sc].forEach((v, k) => {
+      const td = el('td');
+      td.appendChild(champ(V2.commun, v, 'Charge fixe commune, année ' + (k+1), brut => { etat.doublons[sc][k] = brut; }));
+      tr.appendChild(td);
+    });
+    b.appendChild(tr);
+  }
+  const storeKey = 'exos2030.v2.simulation';
+  function statut(msg) { $('stockage').textContent = msg; }
+  function chargerMode(mode) {
+    etat = V2.creer(mode); sc = 1; mod = 'consolide';
+    statut('Mode chargé. Enregistrez pour remplacer la copie locale.');
+    rendre();
+  }
+  function telecharger(contenu, type, nom) {
+    const url = URL.createObjectURL(new Blob([contenu], { type }));
+    const a = el('a', undefined, { href: url, download: nom });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function marquerMode() {
+    $('mode-courant').textContent = etat.mode === 'demo'
+      ? 'Démonstration fictive · Tous les montants de cet exemple sont illustratifs.'
+      : 'Mode vierge · Hypothèses à renseigner, montants de départ à zéro.';
+    $('mode-courant').className = etat.mode === 'demo' ? 'mode-demo' : '';
+    document.title = (etat.mode === 'demo' ? '[FICTIF] ' : '') + 'Simulateur économique — EXOS 2030 V2';
+  }
+  $('vierge').addEventListener('click', () => { if (confirm('Charger le mode vierge et remplacer les saisies à l’écran ?')) chargerMode('vierge'); });
+  $('demo').addEventListener('click', () => { if (confirm('Charger un exemple fictif et remplacer les saisies à l’écran ?')) chargerMode('demo'); });
+  $('raz-scenario').addEventListener('click', () => {
+    if (!confirm('Restaurer les valeurs de départ de ce scénario ?')) return;
+    const base = V2.creer(etat.mode);
+    if (mod === 'consolide') {
+      for (const m of MODELE.modules) etat[m.id][sc] = base[m.id][sc];
+      etat.doublons[sc] = base.doublons[sc];
+    } else etat[mod][sc] = base[mod][sc];
+    statut('Scénario restauré à l’écran.');
+    rendre();
+  });
+  $('raz-tout').addEventListener('click', () => {
+    if (!confirm('Effacer la sauvegarde locale et repartir en mode vierge ?')) return;
+    let message = 'Simulation réinitialisée et sauvegarde locale effacée.';
+    try { localStorage.removeItem(storeKey); } catch { message = 'Simulation réinitialisée à l’écran. Stockage local inaccessible.'; }
+    chargerMode('vierge'); statut(message);
+  });
+  $('enregistrer').addEventListener('click', () => {
+    try { localStorage.setItem(storeKey, JSON.stringify(V2.canonique(etat))); statut('Simulation enregistrée dans ce navigateur pour cette adresse.'); }
+    catch { statut('Stockage local inaccessible. Exportez le fichier JSON pour conserver ou déplacer la simulation.'); }
+  });
+  $('export-json').addEventListener('click', () => telecharger(JSON.stringify(V2.canonique(etat), null, 2),
+    'application/json', 'EXOS-2030-' + (etat.mode === 'demo' ? 'FICTIF' : 'simulation') + '.json'));
+  $('export').addEventListener('click', () => telecharger(V2.csv(V2.canonique(etat)), 'text/csv;charset=utf-8',
+    'EXOS-2030-' + (etat.mode === 'demo' ? 'FICTIF' : 'simulation') + '.csv'));
+  $('importer').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try {
+      if (f.size > 200000) throw Error('Fichier trop volumineux.');
+      const prochain = V2.lire(await f.text());
+      etat = prochain; sc = 1; mod = 'consolide';
+      rendre(); statut('Simulation importée à l’écran. Enregistrez-la pour la retrouver ici.');
+    } catch (err) { statut('Import refusé. ' + err.message); }
+  });
+  try {
+    const brut = localStorage.getItem(storeKey);
+    if (brut) { etat = V2.lire(brut); statut('Sauvegarde locale chargée.'); }
+  } catch { statut('Sauvegarde locale inaccessible ou illisible. Vous pouvez importer un fichier JSON.'); }
+
+  for (const f of MODELE.formules) $('formules').appendChild(el('li', f));
+  for (const f of MODELE.limites) $('limites').appendChild(el('li', f));
+  rendre();
+})();
+</script>
+</body>
+</html>
